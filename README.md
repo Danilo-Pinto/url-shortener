@@ -29,9 +29,9 @@ O servidor sobe em `http://localhost:3000`.
 | GET    | `/health`             | Verifica se a API está no ar           |
 | POST   | `/links`              | Cria um link curto                     |
 | GET    | `/:code`              | Redireciona para a URL original        |
-| GET    | `/links`              | Lista links (limit/offset)             |
+| GET    | `/links`              | Lista links (limit/offset, requer chave) |
 | GET    | `/links/:code/stats`  | Estatísticas de um link                |
-| DELETE | `/links/:code`        | Remove um link                         |
+| DELETE | `/links/:code`        | Remove um link (requer chave)          |
 
 ### Criar um link
 
@@ -74,3 +74,15 @@ Os testes rodam com banco em memória e não afetam os dados reais.
 Cada push e pull request roda no GitHub Actions: instalação limpa
 (`npm ci`), checagem de tipos, testes automatizados e build da
 imagem Docker.
+
+## Segurança
+
+- **Endpoints administrativos:** listar (`GET /links`) e apagar
+  (`DELETE /links/:code`) exigem o cabeçalho `x-api-key` com o valor
+  da variável de ambiente `ADMIN_API_KEY`. Sem a variável definida,
+  esses endpoints ficam desabilitados.
+- **Rate limit por IP:** criação de links limitada a 60 requisições
+  a cada 15 minutos e redirecionamentos a 600 por minuto
+  (ajustável via `RATE_LIMIT_CREATE_MAX` e `RATE_LIMIT_REDIRECT_MAX`).
+- **Erros sempre em JSON**, incluindo JSON malformado (400) e rota
+  desconhecida (404).
