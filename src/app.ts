@@ -1,5 +1,5 @@
 import express from "express";
-import { randomInt } from "node:crypto";
+import { randomInt, timingSafeEqual } from "node:crypto";
 import {
   countLinks,
   createLink,
@@ -10,7 +10,62 @@ import {
 } from "./db";
 
 const app = express();
-app.use(express.json());
+app.disable("x-powered-by");
+app.use(express.json({ limit: "10kb" }));
+
+// Cabeçalhos de segurança básicos em todas as respostas.
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  next();
+});
+
+// Endpoints administrativos (listar e apagar) exigem a chave definida
+// em ADMIN_API_KEY. Sem a variável, eles ficam desabilitados (503).
+function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
+  const expected = process.env.ADMIN_API_KEY;
+  if (!expected) {
+    res.status(503).json({ error: "endpoints administrativos desabilitados" });
+    return;
+  }
+  const provided = req.get("x-api-key") ?? "";
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) {
+    res.status(401).json({ error: "chave de API inválida ou ausente" });
+    return;
+  }
+  next();
+}
+
+// Limite de requisições por IP (janela fixa em memória).
+// Suficiente para uma instância; em produção com várias instâncias,
+// o contador deve ir para um armazenamento compartilhado (ex.: Redis).
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimit(envVar: string, fallbackMax: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction): void => {
+    const max = Number(process.env[envVar] ?? fallbackMax);
+    const key = `${envVar}:${req.ip}`;
+    const now = Date.now();
+    let bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count++;
+    if (bucket.count > max) {
+      res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
+      res.status(429).json({ error: "muitas requisições, tente mais tarde" });
+      return;
+    }
+    next();
+  };
+}
+
+const createLimiter = rateLimit("RATE_LIMIT_CREATE_MAX", 60, 15 * 60 * 1000);
+const redirectLimiter = rateLimit("RATE_LIMIT_REDIRECT_MAX", 600, 60 * 1000);
 
 function generateCode(): string {
   const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -25,7 +80,7 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.post("/links", (req, res) => {
+app.post("/links", createLimiter, (req, res) => {
   const { url, expiresInDays } = req.body ?? {};
 
   if (typeof url !== "string") {
@@ -68,7 +123,7 @@ app.post("/links", (req, res) => {
   });
 });
 
-app.get("/links", (req, res) => {
+app.get("/links", requireAdmin, (req, res) => {
   const limit = Number(req.query.limit ?? 20);
   const offset = Number(req.query.offset ?? 0);
 
@@ -111,7 +166,7 @@ app.get("/links/:code/stats", (req, res) => {
   });
 });
 
-app.delete("/links/:code", (req, res) => {
+app.delete("/links/:code", requireAdmin, (req, res) => {
   if (!deleteLink(req.params.code)) {
     res.status(404).json({ error: "link não encontrado" });
     return;
@@ -119,7 +174,7 @@ app.delete("/links/:code", (req, res) => {
   res.status(204).send();
 });
 
-app.get("/:code", (req, res) => {
+app.get("/:code", redirectLimiter, (req, res) => {
   const link = findLinkByCode(req.params.code);
 
   if (!link) {
@@ -134,6 +189,22 @@ app.get("/:code", (req, res) => {
 
   incrementClicks(link.code);
   res.redirect(302, link.original_url);
+});
+
+// Rota desconhecida: sempre JSON, nunca HTML.
+app.use((_req, res) => {
+  res.status(404).json({ error: "rota não encontrada" });
+});
+
+// Tratador global de erros: JSON malformado vira 400, o resto vira 500
+// sem vazar detalhes internos.
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (err instanceof SyntaxError) {
+    res.status(400).json({ error: "JSON inválido" });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({ error: "erro interno" });
 });
 
 export default app;
