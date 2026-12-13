@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DATABASE_PATH: /data/links.db
+    volumes:
+      - links-data:/data
+    restart: unless-stopped
+
+volumes:
+  links-data:
