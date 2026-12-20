@@ -9,6 +9,14 @@ expiration, paginated listing and automated tests.
 
 [Português](README.pt-BR.md)
 
+[![CI](https://github.com/Danilo-Pinto/url-shortener/actions/workflows/ci.yml/badge.svg)](https://github.com/Danilo-Pinto/url-shortener/actions/workflows/ci.yml)
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=node.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?logo=express&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
 ## Stack
 
 - Node.js + TypeScript
