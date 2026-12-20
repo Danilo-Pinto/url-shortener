@@ -2,10 +2,12 @@
   <img src="assets/banner.svg" alt="URL Shortener" width="100%" />
 </p>
 
-# Encurtador de URLs
+# URL Shortener
 
-API REST para encurtar URLs, com contagem de cliques, expiração
-opcional, listagem paginada e testes automatizados.
+REST API for shortening URLs, with click counting, optional
+expiration, paginated listing and automated tests.
+
+[Português](README.pt-BR.md)
 
 ## Stack
 
@@ -13,27 +15,27 @@ opcional, listagem paginada e testes automatizados.
 - Express
 - SQLite (better-sqlite3)
 
-## Como rodar
+## Running locally
 
 ```bash
 npm install
 npm run dev
 ```
 
-O servidor sobe em `http://localhost:3000`.
+The server starts at `http://localhost:3000`.
 
 ## Endpoints
 
-| Método | Rota                  | Descrição                              |
-|--------|-----------------------|----------------------------------------|
-| GET    | `/health`             | Verifica se a API está no ar           |
-| POST   | `/links`              | Cria um link curto                     |
-| GET    | `/:code`              | Redireciona para a URL original        |
-| GET    | `/links`              | Lista links (limit/offset, requer chave) |
-| GET    | `/links/:code/stats`  | Estatísticas de um link (requer chave) |
-| DELETE | `/links/:code`        | Remove um link (requer chave)          |
+| Method | Route                 | Description                              |
+|--------|-----------------------|------------------------------------------|
+| GET    | `/health`             | Check whether the API is up              |
+| POST   | `/links`              | Create a short link                      |
+| GET    | `/:code`              | Redirect to the original URL             |
+| GET    | `/links`              | List links (limit/offset, key required)  |
+| GET    | `/links/:code/stats`  | Link statistics (key required)           |
+| DELETE | `/links/:code`        | Delete a link (key required)             |
 
-### Criar um link
+### Create a link
 
 ```bash
 curl -X POST http://localhost:3000/links \
@@ -41,48 +43,52 @@ curl -X POST http://localhost:3000/links \
   -d '{"url":"https://example.com","expiresInDays":7}'
 ```
 
-## Rodando com Docker
+## Running with Docker
 
 ```bash
 docker compose up --build
 ```
 
-A API sobe em `http://localhost:3000` e o banco SQLite fica
-persistido no volume `links-data`.
+The API starts at `http://localhost:3000` and the SQLite database is
+persisted in the `links-data` volume.
 
-## Testes
+## Tests
 
 ```bash
 npm test
 ```
 
-Os testes rodam com banco em memória e não afetam os dados reais.
+Tests run against an in-memory database and do not touch real data.
 
-## Decisões técnicas
+## Technical decisions
 
-- **302 em vez de 301:** o redirecionamento temporário garante que
-  cada clique passe pelo servidor e seja contado.
-- **Prepared statements:** valores nunca são concatenados no SQL,
-  o que impede injeção de SQL.
-- **App separado do servidor:** `app.ts` monta a API e `server.ts`
-  só abre a porta, o que permite testar sem subir servidor.
-- **410 para link expirado:** diferencia "existiu e venceu" de
-  "nunca existiu" (404).
+- **302 instead of 301:** the temporary redirect ensures every click
+  goes through the server and gets counted.
+- **Prepared statements:** values are never concatenated into SQL,
+  which prevents SQL injection.
+- **App separated from server:** `app.ts` builds the API and
+  `server.ts` only opens the port, so tests run without a server.
+- **410 for expired links:** distinguishes "existed and expired"
+  from "never existed" (404).
 
 ## CI
 
-Cada push e pull request roda no GitHub Actions: instalação limpa
-(`npm ci`), checagem de tipos, testes automatizados e build da
-imagem Docker.
+Every push and pull request runs on GitHub Actions: clean install
+(`npm ci`), type checking, automated tests and Docker image build.
 
-## Segurança
+## Security
 
-- **Endpoints administrativos:** listar (`GET /links`), ver estatísticas
-  (`GET /links/:code/stats`) e apagar (`DELETE /links/:code`) exigem o cabeçalho `x-api-key` com o valor
-  da variável de ambiente `ADMIN_API_KEY`. Sem a variável definida,
-  esses endpoints ficam desabilitados.
-- **Rate limit por IP:** criação de links limitada a 60 requisições
-  a cada 15 minutos e redirecionamentos a 600 por minuto
-  (ajustável via `RATE_LIMIT_CREATE_MAX` e `RATE_LIMIT_REDIRECT_MAX`).
-- **Erros sempre em JSON**, incluindo JSON malformado (400) e rota
-  desconhecida (404).
+- **Admin endpoints:** listing (`GET /links`), link statistics
+  (`GET /links/:code/stats`) and deleting (`DELETE /links/:code`)
+  require the `x-api-key` header matching the `ADMIN_API_KEY`
+  environment variable. Without the variable set, these endpoints
+  are disabled.
+- **Per-IP rate limiting:** link creation is limited to 60 requests
+  every 15 minutes and redirects to 600 per minute (adjustable via
+  `RATE_LIMIT_CREATE_MAX` and `RATE_LIMIT_REDIRECT_MAX`).
+- **Errors always in JSON**, including malformed JSON (400) and
+  unknown routes (404).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
