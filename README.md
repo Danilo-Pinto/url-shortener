@@ -30,7 +30,7 @@ O servidor sobe em `http://localhost:3000`.
 | POST   | `/links`              | Cria um link curto                     |
 | GET    | `/:code`              | Redireciona para a URL original        |
 | GET    | `/links`              | Lista links (limit/offset, requer chave) |
-| GET    | `/links/:code/stats`  | Estatísticas de um link                |
+| GET    | `/links/:code/stats`  | Estatísticas de um link (requer chave) |
 | DELETE | `/links/:code`        | Remove um link (requer chave)          |
 
 ### Criar um link
@@ -77,8 +77,8 @@ imagem Docker.
 
 ## Segurança
 
-- **Endpoints administrativos:** listar (`GET /links`) e apagar
-  (`DELETE /links/:code`) exigem o cabeçalho `x-api-key` com o valor
+- **Endpoints administrativos:** listar (`GET /links`), ver estatísticas
+  (`GET /links/:code/stats`) e apagar (`DELETE /links/:code`) exigem o cabeçalho `x-api-key` com o valor
   da variável de ambiente `ADMIN_API_KEY`. Sem a variável definida,
   esses endpoints ficam desabilitados.
 - **Rate limit por IP:** criação de links limitada a 60 requisições
