@@ -35,7 +35,7 @@ test("GET /:code redireciona e conta o clique", async () => {
   assert.equal(redirect.status, 302);
   assert.equal(redirect.headers.location, "https://example.com/destino");
 
-  const stats = await request(app).get(`/links/${created.body.code}/stats`);
+  const stats = await request(app).get(`/links/${created.body.code}/stats`).set(admin);
   assert.equal(stats.body.clicks, 1);
 });
 
@@ -58,7 +58,7 @@ test("DELETE remove o link", async () => {
   const deleted = await request(app).delete(`/links/${created.body.code}`).set(admin);
   assert.equal(deleted.status, 204);
 
-  const stats = await request(app).get(`/links/${created.body.code}/stats`);
+  const stats = await request(app).get(`/links/${created.body.code}/stats`).set(admin);
   assert.equal(stats.status, 404);
 });
 
@@ -124,4 +124,12 @@ test("criação acima do limite responde 429", async () => {
   } finally {
     delete process.env.RATE_LIMIT_CREATE_MAX;
   }
+});
+
+test("stats sem chave de admin é recusado", async () => {
+  const created = await request(app)
+    .post("/links")
+    .send({ url: "https://example.com/stats-protegido" });
+  const res = await request(app).get(`/links/${created.body.code}/stats`);
+  assert.equal(res.status, 401);
 });

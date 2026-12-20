@@ -149,7 +149,7 @@ app.get("/links", requireAdmin, (req, res) => {
   });
 });
 
-app.get("/links/:code/stats", (req, res) => {
+app.get("/links/:code/stats", requireAdmin, (req, res) => {
   const link = findLinkByCode(req.params.code);
 
   if (!link) {
