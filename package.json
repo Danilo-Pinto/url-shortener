@@ -1,7 +1,7 @@
 {
   "name": "url-shortener",
   "version": "1.0.0",
-  "description": "API REST para encurtar URLs, com contagem de cliques, expira\u00e7\u00e3o opcional e testes automatizados.",
+  "description": "REST API for shortening URLs, with click counting, optional expiration, and automated tests.",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
