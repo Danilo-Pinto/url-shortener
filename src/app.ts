@@ -13,7 +13,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use(express.json({ limit: "10kb" }));
 
-// Cabeçalhos de segurança básicos em todas as respostas.
+// Basic security headers on every response.
 app.use((_req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -21,27 +21,27 @@ app.use((_req, res, next) => {
   next();
 });
 
-// Endpoints administrativos (listar e apagar) exigem a chave definida
-// em ADMIN_API_KEY. Sem a variável, eles ficam desabilitados (503).
+// Admin endpoints (list and delete) require the key set in
+// ADMIN_API_KEY. Without it, they stay disabled (503).
 function requireAdmin(req: express.Request, res: express.Response, next: express.NextFunction): void {
   const expected = process.env.ADMIN_API_KEY;
   if (!expected) {
-    res.status(503).json({ error: "endpoints administrativos desabilitados" });
+    res.status(503).json({ error: "admin endpoints are disabled" });
     return;
   }
   const provided = req.get("x-api-key") ?? "";
   const a = Buffer.from(provided);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) {
-    res.status(401).json({ error: "chave de API inválida ou ausente" });
+    res.status(401).json({ error: "invalid or missing API key" });
     return;
   }
   next();
 }
 
-// Limite de requisições por IP (janela fixa em memória).
-// Suficiente para uma instância; em produção com várias instâncias,
-// o contador deve ir para um armazenamento compartilhado (ex.: Redis).
+// Per-IP rate limit (fixed in-memory window).
+// Enough for one instance; in production with several instances,
+// the counter should move to shared storage (e.g. Redis).
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimit(envVar: string, fallbackMax: number, windowMs: number) {
@@ -57,7 +57,7 @@ function rateLimit(envVar: string, fallbackMax: number, windowMs: number) {
     bucket.count++;
     if (bucket.count > max) {
       res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
-      res.status(429).json({ error: "muitas requisições, tente mais tarde" });
+      res.status(429).json({ error: "too many requests, try again later" });
       return;
     }
     next();
@@ -84,7 +84,7 @@ app.post("/links", createLimiter, (req, res) => {
   const { url, expiresInDays } = req.body ?? {};
 
   if (typeof url !== "string") {
-    res.status(400).json({ error: "campo 'url' é obrigatório" });
+    res.status(400).json({ error: "'url' field is required" });
     return;
   }
 
@@ -92,19 +92,19 @@ app.post("/links", createLimiter, (req, res) => {
   try {
     parsed = new URL(url);
   } catch {
-    res.status(400).json({ error: "url inválida" });
+    res.status(400).json({ error: "invalid url" });
     return;
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    res.status(400).json({ error: "só aceitamos http e https" });
+    res.status(400).json({ error: "only http and https are accepted" });
     return;
   }
 
   let expiresAt: string | null = null;
   if (expiresInDays !== undefined) {
     if (typeof expiresInDays !== "number" || expiresInDays <= 0 || expiresInDays > 365) {
-      res.status(400).json({ error: "expiresInDays deve ser um número entre 1 e 365" });
+      res.status(400).json({ error: "expiresInDays must be a number between 1 and 365" });
       return;
     }
     expiresAt = new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString();
@@ -131,7 +131,7 @@ app.get("/links", requireAdmin, (req, res) => {
     !Number.isInteger(limit) || limit < 1 || limit > 100 ||
     !Number.isInteger(offset) || offset < 0
   ) {
-    res.status(400).json({ error: "limit deve ser 1-100 e offset >= 0" });
+    res.status(400).json({ error: "limit must be 1-100 and offset >= 0" });
     return;
   }
 
@@ -153,7 +153,7 @@ app.get("/links/:code/stats", requireAdmin, (req, res) => {
   const link = findLinkByCode(req.params.code);
 
   if (!link) {
-    res.status(404).json({ error: "link não encontrado" });
+    res.status(404).json({ error: "link not found" });
     return;
   }
 
@@ -168,7 +168,7 @@ app.get("/links/:code/stats", requireAdmin, (req, res) => {
 
 app.delete("/links/:code", requireAdmin, (req, res) => {
   if (!deleteLink(req.params.code)) {
-    res.status(404).json({ error: "link não encontrado" });
+    res.status(404).json({ error: "link not found" });
     return;
   }
   res.status(204).send();
@@ -178,12 +178,12 @@ app.get("/:code", redirectLimiter, (req, res) => {
   const link = findLinkByCode(req.params.code);
 
   if (!link) {
-    res.status(404).json({ error: "link não encontrado" });
+    res.status(404).json({ error: "link not found" });
     return;
   }
 
   if (link.expires_at && new Date(link.expires_at) < new Date()) {
-    res.status(410).json({ error: "link expirado" });
+    res.status(410).json({ error: "link expired" });
     return;
   }
 
@@ -191,20 +191,20 @@ app.get("/:code", redirectLimiter, (req, res) => {
   res.redirect(302, link.original_url);
 });
 
-// Rota desconhecida: sempre JSON, nunca HTML.
+// Unknown route: always JSON, never HTML.
 app.use((_req, res) => {
-  res.status(404).json({ error: "rota não encontrada" });
+  res.status(404).json({ error: "route not found" });
 });
 
-// Tratador global de erros: JSON malformado vira 400, o resto vira 500
-// sem vazar detalhes internos.
+// Global error handler: malformed JSON becomes 400, the rest 500
+// without leaking internal details.
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (err instanceof SyntaxError) {
-    res.status(400).json({ error: "JSON inválido" });
+    res.status(400).json({ error: "invalid JSON" });
     return;
   }
   console.error(err);
-  res.status(500).json({ error: "erro interno" });
+  res.status(500).json({ error: "internal error" });
 });
 
 export default app;
